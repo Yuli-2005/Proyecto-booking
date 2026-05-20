@@ -27,22 +27,16 @@ namespace Microservicio.Booking.DataAccess.Context
         public DbSet<FacturaEntity> Facturas { get; set; }
         public DbSet<IntentosLoginEntity> IntentosLogins { get; set; }
 
+        // El método OnConfiguring se ha ELIMINADO porque la cadena de conexión
+        // se configura desde Program.cs usando appsettings.json y variables de entorno.
+        // Esto evita exponer credenciales en el código fuente.
 
-        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-        {
-            if (!optionsBuilder.IsConfigured)
-            {
-              ///////////////////////////////////// ¡VULNERABILIDAD! Usando la cadena de Azure con credenciales visibles//////////////////////////////////////////
-                optionsBuilder.UseSqlServer("Server=tcp:booking-server-galarza.database.windows.net,1433;Initial Catalog=BookingDB;Persist Security" +
-        " Info=False;" + "User ID=admin_booking;Password=Yuli@2005;MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=True;Connection Timeout=30;");
-            }
-        }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
             // Aplicar todas las configuraciones
-            modelBuilder.ApplyConfiguration(new AuditoriaConfiguration());  
+            modelBuilder.ApplyConfiguration(new AuditoriaConfiguration());
             modelBuilder.ApplyConfiguration(new UsuarioConfiguration());
             modelBuilder.ApplyConfiguration(new AerolineaConfiguration());
             modelBuilder.ApplyConfiguration(new AeropuertoConfiguration());
