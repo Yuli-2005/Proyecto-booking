@@ -1,0 +1,9 @@
+﻿# Secretos
+.env
+appsettings.Development.json
+appsettings.Production.json
+
+# Archivos de compilación
+bin/
+obj/
+.vs/

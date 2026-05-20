@@ -1,0 +1,64 @@
+### PRUEBAS DE VALIDACIÓN Y SEGURIDAD - BOOKING VUELOS
+@hostname = localhost
+@port = 5193
+@baseUrl = http://{{hostname}}:{{port}}/api/v1
+
+### 1. SEGURIDAD: Registro con Contraseña Débil (DEBE FALLAR)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "nombre": "Test Seguridad",
+  "email": "seguridad@test.com",
+  "telefono": "0999999999",
+  "password": "123", 
+  "documento": "1234567890"
+}
+# Esperado: 400 Bad Request - "La contraseña debe tener al menos 8 caracteres..."
+
+### 2. SEGURIDAD: Registro con Contraseña sin Símbolos (DEBE FALLAR)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "nombre": "Test Seguridad 2",
+  "email": "seguridad2@test.com",
+  "telefono": "0999999999",
+  "password": "Password123", 
+  "documento": "1234567890"
+}
+# Esperado: 400 Bad Request - "La contraseña debe tener al menos una mayúscula, una minúscula, un número y un carácter especial"
+
+### 3. PRODUCTOS: Crear Vuelo con Fecha de Llegada Anterior (DEBE FALLAR)
+POST {{baseUrl}}/vuelos
+Content-Type: application/json
+
+{
+  "numeroVuelo": "SKW-999",
+  "aerolineaId": 1,
+  "origenId": 1,
+  "destinoId": 2,
+  "fechaSalida": "2024-12-31T20:00:00",
+  "fechaLlegada": "2024-12-31T10:00:00", 
+  "duracion": "01:00:00",
+  "avionId": 1,
+  "estado": "Programado"
+}
+# Esperado: 400 Bad Request - "La fecha de llegada debe ser posterior a la de salida."
+
+### 4. PRODUCTOS: Crear Vuelo con Formato de Número Inválido (DEBE FALLAR)
+POST {{baseUrl}}/vuelos
+Content-Type: application/json
+
+{
+  "numeroVuelo": "vuelo-pro",
+  "aerolineaId": 1,
+  "origenId": 1,
+  "destinoId": 2,
+  "fechaSalida": "2024-12-31T10:00:00",
+  "fechaLlegada": "2024-12-31T11:00:00",
+  "duracion": "01:00:00",
+  "avionId": 1,
+  "estado": "Programado"
+}
+# Esperado: 400 Bad Request - "El formato del número de vuelo debe ser como SKW-100"

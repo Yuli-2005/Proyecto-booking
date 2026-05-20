@@ -1,0 +1,60 @@
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Asp.Versioning;
+using Microservicio.Booking.Business.Interfaces;
+using Microservicio.Booking.Business.DTOs.Clase;
+using Microservicio.Booking.Api.Models.Common;
+
+namespace Microservicio.Booking.Api.Controllers.V1
+{
+    [ApiController]
+    [ApiVersion("1.0")]
+    [Route("api/v{version:apiVersion}/[controller]")]
+    [Authorize]
+    public class ClasesController : ControllerBase
+    {
+        private readonly IClaseService _service;
+
+        public ClasesController(IClaseService service)
+        {
+            _service = service;
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetAll()
+        {
+            var result = await _service.GetAllAsync();
+            return Ok(new ApiResponse<System.Collections.Generic.IEnumerable<ClaseResponse>>(result));
+        }
+
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetById(int id)
+        {
+            var result = await _service.GetByIdAsync(id);
+            return Ok(new ApiResponse<ClaseResponse>(result));
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Create([FromBody] CrearClaseRequest request)
+        {
+            var result = await _service.CreateAsync(request);
+            return StatusCode(201, new ApiResponse<ClaseResponse>(result, "Clase creado exitosamente."));
+        }
+
+        [HttpPut("{id}")]
+        public async Task<IActionResult> Update(int id, [FromBody] ActualizarClaseRequest request)
+        {
+            request.Id = id;
+            await _service.UpdateAsync(request);
+            return NoContent();
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            await _service.DeleteAsync(id);
+            return NoContent();
+        }
+    }
+}
