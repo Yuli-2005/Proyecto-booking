@@ -41,7 +41,6 @@ namespace Microservicio.Booking.Business.Services
             if (await _usuarioService.EmailExistsAsync(emailLimpio))
                 throw new BusinessException("El email ya está registrado.");
 
-            // Validación extra de seguridad (Sugerencia del profesor)
             if (!EsPasswordSegura(request.Password))
                 throw new BusinessException("La contraseña no cumple con los requisitos de seguridad (Mayúscula, Minúscula, Número y Símbolo).");
 
@@ -76,8 +75,8 @@ namespace Microservicio.Booking.Business.Services
         private bool EsPasswordSegura(string password)
         {
             if (string.IsNullOrEmpty(password) || password.Length < 8) return false;
-            if (password.Contains(" ")) return false; // Bloqueamos espacios
-            
+            if (password.Contains(" ")) return false;
+
             bool tieneMayuscula = password.Any(char.IsUpper);
             bool tieneMinuscula = password.Any(char.IsLower);
             bool tieneNumero = password.Any(char.IsDigit);
@@ -103,41 +102,30 @@ namespace Microservicio.Booking.Business.Services
 
             var passwordIngresada = request.Password.Trim();
             bool isSuccess = false;
-            bool necesitaActualizarHash = false;
 
-            System.Diagnostics.Debug.WriteLine($"--> LOGIN DEBUG: Email={emailLimpio}, PassIngresada='{passwordIngresada}'");
-            System.Diagnostics.Debug.WriteLine($"--> DB DEBUG: PassEnDB='{usuarioEntity.Password}'");
-
-            // 1. Intentar verificar contraseña
-            try 
+            // Verificar contraseña exclusivamente con BCrypt
+            try
             {
                 var dbPass = usuarioEntity.Password?.Trim() ?? "";
-                
-                // Primero intentamos BCrypt (para hashes)
+
                 if (dbPass.StartsWith("$2"))
                 {
                     isSuccess = BCrypt.Net.BCrypt.Verify(passwordIngresada, dbPass);
-                    System.Diagnostics.Debug.WriteLine($"--> AUTH: Verificación BCrypt result: {isSuccess}");
                 }
-//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////                
-                // Si no es un hash o si falló BCrypt, probamos texto plano (para el Seeder)
-                if (!isSuccess)
+                else
                 {
-                    isSuccess = (passwordIngresada == dbPass);
-                    necesitaActualizarHash = isSuccess;
-                    if (isSuccess) System.Diagnostics.Debug.WriteLine("--> AUTH: Validación exitosa por texto plano.");
+                    // La contraseña está en texto plano (mala práctica). Rechazamos el login.
+                    isSuccess = false;
                 }
             }
             catch (Exception ex)
             {
-                // Fallback de seguridad
-                var dbPass = usuarioEntity.Password?.Trim() ?? "";
-                isSuccess = (passwordIngresada == dbPass);
-                necesitaActualizarHash = isSuccess;
-                System.Diagnostics.Debug.WriteLine($"--> AUTH ERROR/FALLBACK: {ex.Message}");
+                // No se permite ningún fallback inseguro. Solo se registra el error.
+                System.Diagnostics.Debug.WriteLine($"Error al verificar la contraseña: {ex.Message}");
+                throw new BusinessException("Error interno al procesar la autenticación.");
             }
 
-            // 2. Auditoría del intento
+            // Auditoría del intento de login
             var intento = new IntentosLoginEntity
             {
                 Email = request.Email,
@@ -151,20 +139,13 @@ namespace Microservicio.Booking.Business.Services
             if (!isSuccess)
                 throw new BusinessException("Credenciales inválidas.");
 
-            // 3. Migración Automática (Si era texto plano, lo encriptamos ahora mismo)
-            if (necesitaActualizarHash)
-            {
-                usuarioEntity.Password = BCrypt.Net.BCrypt.HashPassword(passwordIngresada);
-                await _context.SaveChangesAsync();
-            }
-
             await _usuarioService.UpdateUltimoAccesoAsync(usuarioEntity.Id);
 
-            // 4. Generación de Token
+            // Generación del token JWT
             var tokenHandler = new JwtSecurityTokenHandler();
-            var keyStr = _config["JwtSettings:Secret"];
-            if (string.IsNullOrEmpty(keyStr)) 
-                keyStr = "clave_secreta_super_segura_para_booking_vuelos_jwt_123456789";
+            var keyStr = _config["JwtSettings:Secret"] ?? Environment.GetEnvironmentVariable("JWT_SECRET");
+            if (string.IsNullOrEmpty(keyStr))
+                throw new BusinessException("La configuración de autenticación JWT es inválida.");
 
             var key = Encoding.ASCII.GetBytes(keyStr);
             var tokenDescriptor = new SecurityTokenDescriptor
@@ -181,7 +162,6 @@ namespace Microservicio.Booking.Business.Services
                 Audience = _config["JwtSettings:Audience"] ?? "BookingClients"
             };
 
-            //////////////////////////////////////////////////Vulnerabilidad: Tokens expuestos///////////////////////////////////////////////////////////
             var token = tokenHandler.CreateToken(tokenDescriptor);
 
             return new LoginResponse
